@@ -4,9 +4,10 @@ import { SearchBar } from '../components/molecules/SearchBar';
 import { MemberCard } from '../components/organisms/MemberCard';
 import { MemberDetailModal } from '../components/organisms/MemberDetailModal';
 import { MemberEditRoleModal } from '../components/organisms/MemberEditRoleModal';
+import { MemberFormModal } from '../components/organisms/MemberFormModal';
 import { useAuth } from '../hooks/AuthContext';
 import { membersService } from '../services/membersService';
-import { MemberProfile, UpdateMemberRolePayload } from '../types/member';
+import { CreateMemberPayload, MemberProfile, UpdateMemberRolePayload } from '../types/member';
 
 const ALL_SQUADS_FILTER = 'TODOS';
 
@@ -25,6 +26,10 @@ export function MembersDirectoryPage() {
   const [editingMember, setEditingMember] = useState<MemberProfile | null>(null);
   const [isSavingRole, setIsSavingRole] = useState<boolean>(false);
   const [editErrorMessage, setEditErrorMessage] = useState<string | null>(null);
+
+  const [isCreateFormOpen, setIsCreateFormOpen] = useState<boolean>(false);
+  const [isCreatingMember, setIsCreatingMember] = useState<boolean>(false);
+  const [createErrorMessage, setCreateErrorMessage] = useState<string | null>(null);
 
   const loadMembers = useCallback(async () => {
     if (!token) {
@@ -161,15 +166,54 @@ export function MembersDirectoryPage() {
     }
   };
 
+  const openCreateForm = () => {
+    setCreateErrorMessage(null);
+    setIsCreateFormOpen(true);
+  };
+
+  const handleCreateMember = async (payload: CreateMemberPayload) => {
+    if (!token) {
+      return;
+    }
+
+    setIsCreatingMember(true);
+    setCreateErrorMessage(null);
+
+    try {
+      const createdMember = await membersService.createMember(token, payload);
+      // O membro novo entra no topo da galeria, sem recarregar a lista
+      setMembers((previous) => [
+        createdMember,
+        ...previous.filter((item) => item.id !== createdMember.id),
+      ]);
+      setIsCreateFormOpen(false);
+    } catch (error) {
+      if (error instanceof Error && error.message) {
+        setCreateErrorMessage(error.message);
+      } else {
+        setCreateErrorMessage('Falha ao cadastrar o membro.');
+      }
+    } finally {
+      setIsCreatingMember(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="font-display text-3xl font-bold uppercase text-brand-blue">
-          DIRETÓRIO DE MEMBROS
-        </h1>
-        <p className="mt-1 text-sm font-medium text-muted">
-          Gestão de talentos, cargos, squads e proficiências da ASCII
-        </p>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="font-display text-3xl font-bold uppercase text-brand-blue">
+            DIRETÓRIO DE MEMBROS
+          </h1>
+          <p className="mt-1 text-sm font-medium text-muted">
+            Gestão de talentos, cargos, squads e proficiências da ASCII
+          </p>
+        </div>
+        {canManageMembers && (
+          <Button variant="primary" onClick={openCreateForm}>
+            Novo membro
+          </Button>
+        )}
       </header>
 
       <section className="rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
@@ -276,6 +320,17 @@ export function MembersDirectoryPage() {
           errorMessage={editErrorMessage}
           onClose={() => setEditingMember(null)}
           onSave={handleSaveRole}
+        />
+      )}
+
+      {canManageMembers && (
+        <MemberFormModal
+          isOpen={isCreateFormOpen}
+          isPresidencia={isPresidencia}
+          isSaving={isCreatingMember}
+          errorMessage={createErrorMessage}
+          onClose={() => setIsCreateFormOpen(false)}
+          onSave={handleCreateMember}
         />
       )}
     </div>
