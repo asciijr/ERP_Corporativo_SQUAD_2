@@ -80,3 +80,17 @@ export interface UpdateMemberRolePayload {
   isActive: boolean;
   accessLevel?: AccessLevel;
 }
+
+/** Corpo de POST /members (CreateMemberDto). Campos opcionais vazios não são enviados. */
+export interface CreateMemberPayload {
+  name: string;
+  email: string;
+  password: string;
+  roleTitle: string;
+  department: string;
+  accessLevel: AccessLevel;
+  squadName?: string;
+  course?: string;
+  semester?: string;
+  skills: string[];
+}
