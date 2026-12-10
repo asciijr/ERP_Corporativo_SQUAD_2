@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 
+export const AUDIT_DEFAULT_PAGE_SIZE = 100;
+
 export interface CreateAuditLogInput {
   authorId: string;
   module: string;
@@ -39,7 +41,11 @@ export class AuditService {
     });
   }
 
-  async findAll(moduleFilter?: string): Promise<AuditLogEntry[]> {
+  async findAll(
+    moduleFilter?: string,
+    page = 1,
+    pageSize = AUDIT_DEFAULT_PAGE_SIZE,
+  ): Promise<AuditLogEntry[]> {
     const trimmedFilter = moduleFilter?.trim();
     return this.prisma.auditLog.findMany({
       where: trimmedFilter
@@ -64,6 +70,8 @@ export class AuditService {
       orderBy: {
         timestamp: 'desc',
       },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
     });
   }
 }
