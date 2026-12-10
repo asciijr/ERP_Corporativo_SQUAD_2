@@ -9,8 +9,10 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  MaxLength,
   MinLength,
 } from 'class-validator';
+import { AVATAR_URL_MAX_LENGTH } from './update-my-profile.dto';
 
 export class CreateMemberDto {
   @ApiProperty({ example: 'Beatriz Costa' })
@@ -72,6 +74,7 @@ export class CreateMemberDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  @MaxLength(AVATAR_URL_MAX_LENGTH, { message: 'A imagem do avatar é muito grande.' })
   avatarUrl?: string | null;
 
   @ApiPropertyOptional()
