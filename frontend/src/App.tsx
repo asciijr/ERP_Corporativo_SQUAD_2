@@ -2,7 +2,10 @@ import { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
 import { AppLayout } from './components/templates/AppLayout';
 import { AuthProvider, useAuth } from './hooks/AuthContext';
+
+import { CashFlowPage } from './pages/CashFlowPage';
 import { DriveHubPage } from './pages/DriveHubPage';
+
 import { LoginPage } from './pages/LoginPage';
 import { MembersDirectoryPage } from './pages/MembersDirectoryPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -103,11 +106,7 @@ export function AppRoutes() {
           path="/financeiro"
           element={
             <PermissionGuard allowed={canAccessFinance}>
-              <ModulePlaceholder
-                title="FLUXO DE CAIXA"
-                subtitle="Controle financeiro restrito à Presidência e Diretoria Financeira"
-                description="Acompanhe entradas, saídas, saldo mensal e categorização financeira."
-              />
+              <CashFlowPage />
             </PermissionGuard>
           }
         />
