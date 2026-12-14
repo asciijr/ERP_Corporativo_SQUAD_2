@@ -41,7 +41,9 @@ export function DriveHubPage() {
 
   const [isFormOpen, setIsFormOpen] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [isDeleting, setIsDeleting] = useState<boolean>(false);
   const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
+  const [editingCard, setEditingCard] = useState<DriveCard | null>(null);
 
   const loadCards = useCallback(async () => {
     if (!token) {
@@ -96,10 +98,22 @@ export function DriveHubPage() {
 
   const openForm = () => {
     setSaveErrorMessage(null);
+    setEditingCard(null);
     setIsFormOpen(true);
   };
 
-  const handleCreateCard = async (payload: CreateDriveCardPayload) => {
+  const openEditForm = (card: DriveCard) => {
+    setSaveErrorMessage(null);
+    setEditingCard(card);
+    setIsFormOpen(true);
+  };
+
+  const closeForm = () => {
+    setIsFormOpen(false);
+    setEditingCard(null);
+  };
+
+  const handleSaveCard = async (payload: CreateDriveCardPayload) => {
     if (!token) {
       return;
     }
@@ -108,21 +122,55 @@ export function DriveHubPage() {
     setSaveErrorMessage(null);
 
     try {
-      const createdCard = await driveService.createCard(token, payload);
-      // A API lista do mais novo para o mais antigo: o card novo entra no topo
-      setCards((previous) => [
-        createdCard,
-        ...previous.filter((card) => card.id !== createdCard.id),
-      ]);
-      setIsFormOpen(false);
+      if (editingCard) {
+        const updatedCard = await driveService.updateCard(token, editingCard.id, payload);
+        setCards((previous) =>
+          previous.map((card) => (card.id === updatedCard.id ? updatedCard : card)),
+        );
+      } else {
+        const createdCard = await driveService.createCard(token, payload);
+        // A API lista do mais novo para o mais antigo: o card novo entra no topo
+        setCards((previous) => [
+          createdCard,
+          ...previous.filter((card) => card.id !== createdCard.id),
+        ]);
+      }
+      closeForm();
     } catch (error) {
       if (error instanceof Error && error.message) {
         setSaveErrorMessage(error.message);
       } else {
-        setSaveErrorMessage('Não foi possível adicionar o card.');
+        setSaveErrorMessage(
+          editingCard
+            ? 'Não foi possível salvar as alterações do card.'
+            : 'Não foi possível adicionar o card.',
+        );
       }
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleDeleteCard = async (card: DriveCard) => {
+    if (!token) {
+      return;
+    }
+
+    setIsDeleting(true);
+    setSaveErrorMessage(null);
+
+    try {
+      await driveService.deleteCard(token, card.id);
+      setCards((previous) => previous.filter((item) => item.id !== card.id));
+      closeForm();
+    } catch (error) {
+      if (error instanceof Error && error.message) {
+        setSaveErrorMessage(error.message);
+      } else {
+        setSaveErrorMessage('Não foi possível excluir o card.');
+      }
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -223,7 +271,11 @@ export function DriveHubPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filteredCards.map((card) => (
-            <DriveLinkCard key={card.id} card={card} />
+            <DriveLinkCard
+              key={card.id}
+              card={card}
+              onEdit={canManageCards ? openEditForm : undefined}
+            />
           ))}
         </div>
       )}
@@ -232,9 +284,12 @@ export function DriveHubPage() {
         <DriveCardFormModal
           isOpen={isFormOpen}
           isSaving={isSaving}
+          isDeleting={isDeleting}
           errorMessage={saveErrorMessage}
-          onClose={() => setIsFormOpen(false)}
-          onSave={handleCreateCard}
+          card={editingCard}
+          onClose={closeForm}
+          onSave={handleSaveCard}
+          onDelete={handleDeleteCard}
         />
       )}
     </div>

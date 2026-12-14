@@ -107,6 +107,10 @@ export function CashFlowPage() {
 
   const balanceLabel = selectedMonth === undefined ? 'Saldo do Ano' : 'Saldo do Mês';
 
+  const handleSelectMonthFromChart = (clickedMonth: number | undefined) => {
+    setMonth(clickedMonth === undefined ? WHOLE_YEAR : String(clickedMonth));
+  };
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -184,6 +188,7 @@ export function CashFlowPage() {
               monthly={yearSummary.monthly}
               byCategory={periodSummary.byCategory}
               highlightedMonth={selectedMonth}
+              onSelectMonth={handleSelectMonthFromChart}
             />
           </div>
         )

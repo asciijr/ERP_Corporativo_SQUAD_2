@@ -68,11 +68,17 @@ describe('Drive card DTOs', () => {
     it('should list the category codes stored in the database', () => {
       expect([...DRIVE_CARD_CATEGORIES]).toEqual([
         'PRESIDENCIA',
-        'RH',
+        'GESTAO_DE_GENTE',
         'FINANCEIRO',
         'PROJETOS',
         'COMERCIAL',
         'GERAL',
+      ]);
+    });
+
+    it('should no longer accept the legacy RH category (renamed to GESTAO_DE_GENTE)', async () => {
+      expect(await rejectedFields(CreateDriveCardDto, { ...validBody, category: 'RH' })).toEqual([
+        'category',
       ]);
     });
   });

@@ -5,7 +5,11 @@ import { IsEmail, IsIn, IsNotEmpty, IsString, Matches, MinLength } from 'class-v
 export const ALLOWED_UNDERGRADUATE_COURSES = [
   'Bacharelado em Ciência da Computação',
   'Bacharelado em Sistemas de Informação',
+  'Outros',
 ] as const;
+
+export const INVALID_UNDERGRADUATE_COURSE_MESSAGE =
+  'O curso deve ser Bacharelado em Ciência da Computação, Bacharelado em Sistemas de Informação ou Outros.';
 
 export class RegisterDto {
   @ApiProperty({ example: 'Luís Fellipe Pereira Melo' })
@@ -77,8 +81,7 @@ export class RegisterDto {
   })
   @IsString({ message: 'O curso de graduação é obrigatório.' })
   @IsIn(ALLOWED_UNDERGRADUATE_COURSES, {
-    message:
-      'O curso deve ser Bacharelado em Ciência da Computação ou Bacharelado em Sistemas de Informação.',
+    message: INVALID_UNDERGRADUATE_COURSE_MESSAGE,
   })
   course!: string;
 }

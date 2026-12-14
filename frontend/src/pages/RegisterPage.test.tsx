@@ -43,9 +43,10 @@ describe('RegisterPage', () => {
     const courseSelect = screen.getByLabelText('Curso de graduação') as HTMLSelectElement;
     const selectableOptions = Array.from(courseSelect.options).filter((opt) => !opt.disabled);
 
-    expect(selectableOptions).toHaveLength(2);
+    expect(selectableOptions).toHaveLength(3);
     expect(selectableOptions[0].value).toBe('Bacharelado em Ciência da Computação');
     expect(selectableOptions[1].value).toBe('Bacharelado em Sistemas de Informação');
+    expect(selectableOptions[2].value).toBe('Outros');
   });
 
   it('deve validar campos obrigatórios e sufixos de e-mail (@asciiej.com.br e @ufu.br)', async () => {

@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { DriveCard } from '../../../types/drive';
 import { DriveLinkCard } from './DriveLinkCard';
 
@@ -8,7 +8,7 @@ const CARD: DriveCard = {
   title: 'Atas das Reuniões Gerais',
   description: 'Atas e listas de presença das RGs de 2026/2.',
   driveUrl: 'https://drive.google.com/drive/folders/ascii-atas-rg',
-  category: 'RH',
+  category: 'GESTAO_DE_GENTE',
   createdAt: '2026-11-20T12:00:00.000Z',
   createdBy: { id: 'pres-1', name: 'Ana Carolina Souza' },
 };
@@ -19,7 +19,7 @@ describe('DriveLinkCard', () => {
 
     expect(screen.getByRole('heading', { name: 'Atas das Reuniões Gerais' })).toBeInTheDocument();
     expect(screen.getByText('Atas e listas de presença das RGs de 2026/2.')).toBeInTheDocument();
-    expect(screen.getByText('RH')).toBeInTheDocument();
+    expect(screen.getByText('Gestão de Gente')).toBeInTheDocument();
     expect(screen.getByText('Adicionado por Ana Carolina Souza')).toBeInTheDocument();
   });
 
@@ -39,5 +39,24 @@ describe('DriveLinkCard', () => {
 
     expect(screen.getByRole('heading', { name: 'Atas das Reuniões Gerais' })).toBeInTheDocument();
     expect(screen.queryByText(/Adicionado por/)).not.toBeInTheDocument();
+  });
+
+  it('não deve exibir o botão Editar quando onEdit não for informado', () => {
+    render(<DriveLinkCard card={CARD} />);
+
+    expect(screen.queryByRole('button', { name: /Editar card/ })).not.toBeInTheDocument();
+  });
+
+  it('deve exibir o botão Editar fora do link e chamar onEdit com o card', () => {
+    const onEdit = vi.fn();
+    render(<DriveLinkCard card={CARD} onEdit={onEdit} />);
+
+    const editButton = screen.getByRole('button', {
+      name: 'Editar card Atas das Reuniões Gerais',
+    });
+    expect(editButton.closest('a')).toBeNull();
+
+    fireEvent.click(editButton);
+    expect(onEdit).toHaveBeenCalledWith(CARD);
   });
 });

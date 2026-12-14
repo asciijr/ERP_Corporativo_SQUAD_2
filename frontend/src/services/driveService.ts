@@ -4,6 +4,7 @@ import {
   DRIVE_CARD_CATEGORIES,
   DriveCard,
   DriveCardCategory,
+  UpdateDriveCardPayload,
 } from '../types/drive';
 
 const getApiBaseUrl = (): string => {
@@ -121,5 +122,55 @@ export const driveService = {
 
     const body = (await response.json()) as Record<string, unknown>;
     return normalizeDriveCard(body);
+  },
+
+  async updateCard(
+    token: string,
+    cardId: string,
+    payload: UpdateDriveCardPayload,
+  ): Promise<DriveCard> {
+    let response: Response;
+    try {
+      response = await fetch(`${getApiBaseUrl()}/drive-cards/${encodeURIComponent(cardId)}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      throw new Error('Não foi possível conectar ao servidor para salvar o card.');
+    }
+
+    if (!response.ok) {
+      const message = await extractErrorMessage(
+        response,
+        'Não foi possível salvar as alterações do card.',
+      );
+      throw new Error(message);
+    }
+
+    const body = (await response.json()) as Record<string, unknown>;
+    return normalizeDriveCard(body);
+  },
+
+  async deleteCard(token: string, cardId: string): Promise<void> {
+    let response: Response;
+    try {
+      response = await fetch(`${getApiBaseUrl()}/drive-cards/${encodeURIComponent(cardId)}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+    } catch {
+      throw new Error('Não foi possível conectar ao servidor para excluir o card.');
+    }
+
+    if (!response.ok) {
+      const message = await extractErrorMessage(response, 'Não foi possível excluir o card.');
+      throw new Error(message);
+    }
   },
 };

@@ -9,7 +9,10 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
-import { ALLOWED_UNDERGRADUATE_COURSES } from '../../auth/dto/register.dto';
+import {
+  ALLOWED_UNDERGRADUATE_COURSES,
+  INVALID_UNDERGRADUATE_COURSE_MESSAGE,
+} from '../../auth/dto/register.dto';
 
 // O avatar vem como data URL (base64) e é devolvido em toda listagem de membros: ~200 KB por pessoa no máximo
 export const AVATAR_URL_MAX_LENGTH = 300_000;
@@ -46,8 +49,7 @@ export class UpdateMyProfileDto {
   @IsOptional()
   @IsString()
   @IsIn(ALLOWED_UNDERGRADUATE_COURSES, {
-    message:
-      'O curso deve ser Bacharelado em Ciência da Computação ou Bacharelado em Sistemas de Informação.',
+    message: INVALID_UNDERGRADUATE_COURSE_MESSAGE,
   })
   course?: string;
 

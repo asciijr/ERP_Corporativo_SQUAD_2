@@ -196,7 +196,7 @@ describe('DriveHubPage', () => {
     expect(partitionLabels).toEqual([
       'Todas',
       'Presidência',
-      'RH',
+      'Gestão de Gente',
       'Financeiro',
       'Projetos',
       'Comercial',

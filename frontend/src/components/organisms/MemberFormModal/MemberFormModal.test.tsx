@@ -192,4 +192,15 @@ describe('MemberFormModal', () => {
       'Já existe um membro cadastrado com o mesmo e-mail, CPF ou matrícula UFU.',
     );
   });
+
+  it('oferece a opção "Outros" no curso e envia esse valor no cadastro', () => {
+    const { onSave } = renderModal();
+    fillRequiredFields();
+
+    expect(optionValues('Curso')).toContain('Outros');
+    fireEvent.change(screen.getByLabelText('Curso'), { target: { value: 'Outros' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cadastrar membro' }));
+
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ course: 'Outros' }));
+  });
 });
