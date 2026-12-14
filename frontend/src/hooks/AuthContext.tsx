@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import { authService } from '../services/authService';
+import { SESSION_EXPIRED_EVENT } from '../services/session';
 import {
   AuthenticatedUser,
   AuthContextValue,
@@ -114,6 +115,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
     return () => {
       isMounted = false;
+    };
+  }, [clearSession]);
+
+  useEffect(() => {
+    window.addEventListener(SESSION_EXPIRED_EVENT, clearSession);
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, clearSession);
     };
   }, [clearSession]);
 

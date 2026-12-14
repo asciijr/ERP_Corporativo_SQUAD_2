@@ -6,6 +6,7 @@ import {
   UpdateMemberRolePayload,
   UpdateOwnProfilePayload,
 } from '../types/member';
+import { notifySessionExpired } from './session';
 
 const getApiBaseUrl = (): string => {
   return import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -43,6 +44,10 @@ export function formatCpfMask(raw: string): string {
 }
 
 async function extractErrorMessage(response: Response, fallbackMessage: string): Promise<string> {
+  if (response.status === 401) {
+    notifySessionExpired();
+  }
+
   try {
     const body = (await response.json()) as ApiErrorEnvelope;
     if (Array.isArray(body.message) && body.message.length > 0) {
