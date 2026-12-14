@@ -1,11 +1,13 @@
 import { AccessLevel } from './auth';
 
 export type UndergraduateCourse =
-  'Bacharelado em Ciência da Computação' | 'Bacharelado em Sistemas de Informação';
+  'Bacharelado em Ciência da Computação' | 'Bacharelado em Sistemas de Informação' | 'Outros';
 
+/** "Outros" cobre quem não cursa nenhum dos dois bacharelados da FACOM/UFU. */
 export const UNDERGRADUATE_COURSES: readonly UndergraduateCourse[] = [
   'Bacharelado em Ciência da Computação',
   'Bacharelado em Sistemas de Informação',
+  'Outros',
 ];
 
 export type AsciiRoleTitle = 'Diretor' | 'Assessor' | 'Trainee';

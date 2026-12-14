@@ -1,10 +1,10 @@
 /**
  * Códigos de categoria gravados no banco (DriveCard.category).
- * O rótulo com acento ("Presidência", "Recursos Humanos"...) fica no frontend.
+ * O rótulo com acento ("Presidência", "Gestão de Gente"...) fica no frontend.
  */
 export const DRIVE_CARD_CATEGORIES = [
   'PRESIDENCIA',
-  'RH',
+  'GESTAO_DE_GENTE',
   'FINANCEIRO',
   'PROJETOS',
   'COMERCIAL',

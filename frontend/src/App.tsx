@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate } from 'rea
 import { AppLayout } from './components/templates/AppLayout';
 import { AuthProvider, useAuth } from './hooks/AuthContext';
 
+import { AuditLogsPage } from './pages/AuditLogsPage';
 import { CashFlowPage } from './pages/CashFlowPage';
 import { DriveHubPage } from './pages/DriveHubPage';
 
@@ -114,11 +115,7 @@ export function AppRoutes() {
           path="/auditoria"
           element={
             <PermissionGuard allowed={isPresidencia || isDirector}>
-              <ModulePlaceholder
-                title="LOGS DE AUDITORIA"
-                subtitle="Rastreabilidade transversal de ações críticas no sistema"
-                description="Consulte o histórico de operações por autor, módulo e data."
-              />
+              <AuditLogsPage />
             </PermissionGuard>
           }
         />

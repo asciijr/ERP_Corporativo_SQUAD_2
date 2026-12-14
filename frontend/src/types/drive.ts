@@ -1,10 +1,10 @@
 /** Códigos de diretoria aceitos pela API (DriveCard.category no backend). */
 export type DriveCardCategory =
-  'PRESIDENCIA' | 'RH' | 'FINANCEIRO' | 'PROJETOS' | 'COMERCIAL' | 'GERAL';
+  'PRESIDENCIA' | 'GESTAO_DE_GENTE' | 'FINANCEIRO' | 'PROJETOS' | 'COMERCIAL' | 'GERAL';
 
 export const DRIVE_CARD_CATEGORIES: readonly DriveCardCategory[] = [
   'PRESIDENCIA',
-  'RH',
+  'GESTAO_DE_GENTE',
   'FINANCEIRO',
   'PROJETOS',
   'COMERCIAL',
@@ -14,7 +14,7 @@ export const DRIVE_CARD_CATEGORIES: readonly DriveCardCategory[] = [
 /** Rótulo exibido na tela para cada código (o backend guarda só o código). */
 export const DRIVE_CATEGORY_LABELS: Record<DriveCardCategory, string> = {
   PRESIDENCIA: 'Presidência',
-  RH: 'RH',
+  GESTAO_DE_GENTE: 'Gestão de Gente',
   FINANCEIRO: 'Financeiro',
   PROJETOS: 'Projetos',
   COMERCIAL: 'Comercial',
@@ -43,3 +43,6 @@ export interface CreateDriveCardPayload {
   driveUrl: string;
   category: DriveCardCategory;
 }
+
+/** O PATCH /drive-cards/:id aceita os mesmos campos do cadastro. */
+export type UpdateDriveCardPayload = CreateDriveCardPayload;
