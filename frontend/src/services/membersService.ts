@@ -1,5 +1,6 @@
 import { AccessLevel, ApiErrorEnvelope } from '../types/auth';
 import {
+  CreateMemberPayload,
   MemberChecklistSummary,
   MemberProfile,
   UpdateMemberRolePayload,
@@ -205,6 +206,31 @@ export const membersService = {
 
     if (!response.ok) {
       const message = await extractErrorMessage(response, 'Falha ao atualizar o seu perfil.');
+      throw new Error(message);
+    }
+
+    const body = (await response.json()) as Record<string, unknown>;
+    return normalizeMemberProfile(body);
+  },
+
+  /** Cadastro feito por Presidência ou Diretores (POST /members, protegido pelo DirectorGuard). */
+  async createMember(token: string, payload: CreateMemberPayload): Promise<MemberProfile> {
+    let response: Response;
+    try {
+      response = await fetch(`${getApiBaseUrl()}/members`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      throw new Error('Não foi possível conectar ao servidor para cadastrar o membro.');
+    }
+
+    if (!response.ok) {
+      const message = await extractErrorMessage(response, 'Falha ao cadastrar o membro.');
       throw new Error(message);
     }
 
