@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
 import { AppLayout } from './components/templates/AppLayout';
 import { AuthProvider, useAuth } from './hooks/AuthContext';
+import { DriveHubPage } from './pages/DriveHubPage';
 import { LoginPage } from './pages/LoginPage';
 import { MembersDirectoryPage } from './pages/MembersDirectoryPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -87,16 +88,7 @@ export function AppRoutes() {
 
       <Route element={<PrivateRoute />}>
         <Route path="/membros" element={<MembersDirectoryPage />} />
-        <Route
-          path="/drive"
-          element={
-            <ModulePlaceholder
-              title="HUB DO GOOGLE DRIVE"
-              subtitle="Acesso rápido aos diretórios e documentos oficiais por diretoria"
-              description="Consulte pastas institucionais, modelos e arquivos organizados por área."
-            />
-          }
-        />
+        <Route path="/drive" element={<DriveHubPage />} />
         <Route
           path="/playbook-okrs"
           element={
