@@ -15,6 +15,36 @@ const ACCESS_LEVEL_LABELS: Record<AccessLevel, string> = {
   MEMBRO: 'Membro',
 };
 
+// O avatar é salvo como data URL e volta em toda listagem de membros: guardar só uma miniatura
+const AVATAR_MAX_SIDE_PX = 256;
+
+function resizeImageToDataUrl(file: File, maxSide: number): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext('2d');
+      if (!context) {
+        reject(new Error('Canvas indisponível'));
+        return;
+      }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      // WebP mantém a transparência de PNGs; navegador sem WebP cai para PNG, ainda pequeno a 256 px
+      resolve(canvas.toDataURL('image/webp', 0.85));
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Imagem inválida'));
+    };
+    image.src = objectUrl;
+  });
+}
+
 function parseSkillsInput(raw: string): string[] {
   return Array.from(
     new Set(
@@ -130,17 +160,14 @@ export function ProfilePage() {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setAvatarUrl(reader.result);
+    resizeImageToDataUrl(file, AVATAR_MAX_SIDE_PX)
+      .then((dataUrl) => {
+        setAvatarUrl(dataUrl);
         setSelectedFileName(file.name);
-      }
-    };
-    reader.onerror = () => {
-      setErrorMessage('Não foi possível ler o arquivo de imagem selecionado.');
-    };
-    reader.readAsDataURL(file);
+      })
+      .catch(() => {
+        setErrorMessage('Não foi possível ler o arquivo de imagem selecionado.');
+      });
   };
 
   const handleRemoveAvatar = () => {

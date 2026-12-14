@@ -1,10 +1,12 @@
 import { AccessLevel, ApiErrorEnvelope } from '../types/auth';
 import {
+  CreateMemberPayload,
   MemberChecklistSummary,
   MemberProfile,
   UpdateMemberRolePayload,
   UpdateOwnProfilePayload,
 } from '../types/member';
+import { notifySessionExpired } from './session';
 
 const getApiBaseUrl = (): string => {
   return import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -42,6 +44,10 @@ export function formatCpfMask(raw: string): string {
 }
 
 async function extractErrorMessage(response: Response, fallbackMessage: string): Promise<string> {
+  if (response.status === 401) {
+    notifySessionExpired();
+  }
+
   try {
     const body = (await response.json()) as ApiErrorEnvelope;
     if (Array.isArray(body.message) && body.message.length > 0) {
@@ -205,6 +211,31 @@ export const membersService = {
 
     if (!response.ok) {
       const message = await extractErrorMessage(response, 'Falha ao atualizar o seu perfil.');
+      throw new Error(message);
+    }
+
+    const body = (await response.json()) as Record<string, unknown>;
+    return normalizeMemberProfile(body);
+  },
+
+  /** Cadastro feito por Presidência ou Diretores (POST /members, protegido pelo DirectorGuard). */
+  async createMember(token: string, payload: CreateMemberPayload): Promise<MemberProfile> {
+    let response: Response;
+    try {
+      response = await fetch(`${getApiBaseUrl()}/members`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      throw new Error('Não foi possível conectar ao servidor para cadastrar o membro.');
+    }
+
+    if (!response.ok) {
+      const message = await extractErrorMessage(response, 'Falha ao cadastrar o membro.');
       throw new Error(message);
     }
 

@@ -1,12 +1,14 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { AccessLevel } from '@prisma/client';
+import { AccessLevel, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { AuditService } from '../../shared/audit/audit.service';
 import { PrismaService } from '../../shared/database/prisma.service';
@@ -20,8 +22,14 @@ import {
   RegisterResponse,
 } from './interfaces/jwt-payload.interface';
 
+export const MAX_LOGIN_FAILURES = 5;
+export const LOGIN_LOCK_WINDOW_MS = 15 * 60 * 1000;
+
 @Injectable()
 export class AuthService {
+  // shortcut: contador em memória de um único processo; com mais de uma instância do backend, mover para o banco
+  private readonly loginFailures = new Map<string, { count: number; firstFailureAt: number }>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
@@ -30,18 +38,24 @@ export class AuthService {
 
   async login(loginDto: LoginDto): Promise<LoginResponse> {
     const normalizedEmail = loginDto.email.trim().toLowerCase();
+    this.assertLoginNotLocked(normalizedEmail);
+
     const member = await this.prisma.member.findUnique({
       where: { email: normalizedEmail },
     });
 
     if (!member || !member.isActive) {
+      this.registerLoginFailure(normalizedEmail);
       throw new UnauthorizedException('Credenciais inválidas.');
     }
 
     const isPasswordValid = await bcrypt.compare(loginDto.password, member.passwordHash);
     if (!isPasswordValid) {
+      this.registerLoginFailure(normalizedEmail);
       throw new UnauthorizedException('Credenciais inválidas.');
     }
+
+    this.loginFailures.delete(normalizedEmail);
 
     const payload: JwtPayload = {
       sub: member.id,
@@ -100,24 +114,34 @@ export class AuthService {
 
     const passwordHash = await bcrypt.hash(registerDto.password, 10);
 
-    const createdMember = await this.prisma.member.create({
-      data: {
-        name: registerDto.name.trim(),
-        email,
-        ufuEmail,
-        passwordHash,
-        birthDate: registerDto.birthDate.trim(),
-        phone,
-        cpf,
-        ufuRegistration,
-        course: registerDto.course,
-        roleTitle: 'Trainee',
-        accessLevel: AccessLevel.MEMBRO,
-        department: 'A DEFINIR',
-        skills: [],
-        isActive: true,
-      },
-    });
+    const createdMember = await this.prisma.member
+      .create({
+        data: {
+          name: registerDto.name.trim(),
+          email,
+          ufuEmail,
+          passwordHash,
+          birthDate: registerDto.birthDate.trim(),
+          phone,
+          cpf,
+          ufuRegistration,
+          course: registerDto.course,
+          roleTitle: 'Trainee',
+          accessLevel: AccessLevel.MEMBRO,
+          department: 'A DEFINIR',
+          skills: [],
+          isActive: true,
+        },
+      })
+      .catch((error: unknown) => {
+        // P2002: duplo envio do formulário passa pelos dois findFirst antes de qualquer create
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          throw new ConflictException(
+            'E-mail corporativo, e-mail UFU, CPF ou matrícula UFU já estão cadastrados.',
+          );
+        }
+        throw error;
+      });
 
     if (this.auditService) {
       await this.auditService.log({
@@ -170,6 +194,40 @@ export class AuthService {
       canAccessFinance,
       isMember,
     };
+  }
+
+  private assertLoginNotLocked(email: string): void {
+    const entry = this.loginFailures.get(email);
+    if (
+      entry &&
+      entry.count >= MAX_LOGIN_FAILURES &&
+      Date.now() - entry.firstFailureAt < LOGIN_LOCK_WINDOW_MS
+    ) {
+      throw new HttpException(
+        'Muitas tentativas de login. Tente novamente em 15 minutos.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  private registerLoginFailure(email: string): void {
+    const now = Date.now();
+    const entry = this.loginFailures.get(email);
+
+    if (!entry || now - entry.firstFailureAt >= LOGIN_LOCK_WINDOW_MS) {
+      this.loginFailures.set(email, { count: 1, firstFailureAt: now });
+    } else {
+      entry.count += 1;
+    }
+
+    // Tentativas com e-mails aleatórios não podem fazer o mapa crescer sem limite
+    if (this.loginFailures.size > 10_000) {
+      for (const [key, value] of this.loginFailures) {
+        if (now - value.firstFailureAt >= LOGIN_LOCK_WINDOW_MS) {
+          this.loginFailures.delete(key);
+        }
+      }
+    }
   }
 
   private toAuthenticatedUser(member: {

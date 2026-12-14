@@ -1,7 +1,18 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsArray, IsIn, IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
+import {
+  IsArray,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import { ALLOWED_UNDERGRADUATE_COURSES } from '../../auth/dto/register.dto';
+
+// O avatar vem como data URL (base64) e é devolvido em toda listagem de membros: ~200 KB por pessoa no máximo
+export const AVATAR_URL_MAX_LENGTH = 300_000;
 
 export class UpdateMyProfileDto {
   @ApiPropertyOptional({ example: 'Gabriel Ferreira' })
@@ -14,6 +25,7 @@ export class UpdateMyProfileDto {
   @ApiPropertyOptional({ example: 'https://cdn.asciiej.com.br/avatar.png', nullable: true })
   @IsOptional()
   @IsString({ message: 'A URL do avatar deve ser uma string.' })
+  @MaxLength(AVATAR_URL_MAX_LENGTH, { message: 'A imagem do avatar é muito grande.' })
   avatarUrl?: string | null;
 
   @ApiPropertyOptional({ example: '34999994444' })

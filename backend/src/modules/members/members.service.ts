@@ -5,7 +5,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { AccessLevel, Member } from '@prisma/client';
+import { AccessLevel, Member, PlaybookScope, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { AuditService } from '../../shared/audit/audit.service';
 import { PrismaService } from '../../shared/database/prisma.service';
@@ -44,6 +44,12 @@ type MemberWithChecklists = Member & {
   checklists?: Array<{ completed: boolean }>;
 };
 
+// Só checklists concluídos de itens INDIVIDUAL: o divisor é o total de itens (mesma regra do TrainingService)
+const completedIndividualChecklists = {
+  where: { completed: true, playbookItem: { scope: PlaybookScope.INDIVIDUAL } },
+  select: { completed: true },
+} as const;
+
 @Injectable()
 export class MembersService {
   constructor(
@@ -59,14 +65,13 @@ export class MembersService {
         NOT: [{ roleTitle: { equals: 'Admin', mode: 'insensitive' } }],
       },
       include: {
-        checklists: {
-          select: { completed: true },
-        },
+        checklists: completedIndividualChecklists,
       },
       orderBy: { name: 'asc' },
     });
 
-    return members.map((member) => this.toPublicMember(member));
+    const totalIndividualItems = await this.countIndividualItems();
+    return members.map((member) => this.toPublicMember(member, totalIndividualItems));
   }
 
   async findAllActive(): Promise<PublicMember[]> {
@@ -77,9 +82,7 @@ export class MembersService {
     const member = await this.prisma.member.findUnique({
       where: { id },
       include: {
-        checklists: {
-          select: { completed: true },
-        },
+        checklists: completedIndividualChecklists,
       },
     });
 
@@ -87,16 +90,14 @@ export class MembersService {
       throw new NotFoundException('Membro não encontrado.');
     }
 
-    return this.toPublicMember(member);
+    return this.toPublicMember(member, await this.countIndividualItems());
   }
 
   async findDetailById(id: string, requester?: JwtPayload): Promise<PublicMember | DetailedMember> {
     const member = await this.prisma.member.findUnique({
       where: { id },
       include: {
-        checklists: {
-          select: { completed: true },
-        },
+        checklists: completedIndividualChecklists,
       },
     });
 
@@ -109,11 +110,13 @@ export class MembersService {
       requester?.systemRole === AccessLevel.DIRETOR ||
       requester?.sub === member.id;
 
+    const totalIndividualItems = await this.countIndividualItems();
+
     if (canViewSensitiveFields) {
-      return this.toDetailedMember(member);
+      return this.toDetailedMember(member, totalIndividualItems);
     }
 
-    return this.toPublicMember(member);
+    return this.toPublicMember(member, totalIndividualItems);
   }
 
   async create(createDto: CreateMemberDto, requester: JwtPayload): Promise<PublicMember> {
@@ -155,32 +158,40 @@ export class MembersService {
 
     const passwordHash = await bcrypt.hash(createDto.password, 10);
 
-    const created = await this.prisma.member.create({
-      data: {
-        name: createDto.name.trim(),
-        email,
-        ufuEmail,
-        passwordHash,
-        roleTitle: createDto.roleTitle.trim(),
-        department: createDto.department.trim(),
-        accessLevel: createDto.accessLevel ?? AccessLevel.MEMBRO,
-        course: createDto.course ?? null,
-        semester: createDto.semester ?? null,
-        squadName: createDto.squadName ?? null,
-        skills: createDto.skills ?? [],
-        avatarUrl: createDto.avatarUrl ?? null,
-        birthDate: createDto.birthDate ?? null,
-        phone: createDto.phone ? createDto.phone.replace(/\D/g, '') : null,
-        cpf,
-        ufuRegistration,
-        isActive: createDto.isActive ?? true,
-      },
-      include: {
-        checklists: {
-          select: { completed: true },
+    const created = await this.prisma.member
+      .create({
+        data: {
+          name: createDto.name.trim(),
+          email,
+          ufuEmail,
+          passwordHash,
+          roleTitle: createDto.roleTitle.trim(),
+          department: createDto.department.trim(),
+          accessLevel: createDto.accessLevel ?? AccessLevel.MEMBRO,
+          course: createDto.course ?? null,
+          semester: createDto.semester ?? null,
+          squadName: createDto.squadName ?? null,
+          skills: createDto.skills ?? [],
+          avatarUrl: createDto.avatarUrl ?? null,
+          birthDate: createDto.birthDate ?? null,
+          phone: createDto.phone ? createDto.phone.replace(/\D/g, '') : null,
+          cpf,
+          ufuRegistration,
+          isActive: createDto.isActive ?? true,
         },
-      },
-    });
+        include: {
+          checklists: completedIndividualChecklists,
+        },
+      })
+      .catch((error: unknown) => {
+        // P2002: outro request criou o mesmo e-mail/CPF/matrícula entre o findFirst e o create
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          throw new ConflictException(
+            'Já existe um membro cadastrado com o mesmo e-mail, CPF ou matrícula UFU.',
+          );
+        }
+        throw error;
+      });
 
     if (this.auditService) {
       await this.auditService.log({
@@ -191,7 +202,7 @@ export class MembersService {
       });
     }
 
-    return this.toPublicMember(created);
+    return this.toPublicMember(created, await this.countIndividualItems());
   }
 
   async updateOwnProfile(memberId: string, updateDto: UpdateMyProfileDto): Promise<DetailedMember> {
@@ -214,9 +225,7 @@ export class MembersService {
         ...(updateDto.skills !== undefined ? { skills: updateDto.skills } : {}),
       },
       include: {
-        checklists: {
-          select: { completed: true },
-        },
+        checklists: completedIndividualChecklists,
       },
     });
 
@@ -229,7 +238,7 @@ export class MembersService {
       });
     }
 
-    return this.toDetailedMember(updated);
+    return this.toDetailedMember(updated, await this.countIndividualItems());
   }
 
   async updateMemberRole(
@@ -243,6 +252,16 @@ export class MembersService {
 
     if (!existing) {
       throw new NotFoundException('Membro não encontrado.');
+    }
+
+    // Diretor só edita membros comuns: senão mudaria a própria diretoria (ex.: FINANCEIRO) ou desativaria a Presidência
+    if (
+      requester.systemRole !== AccessLevel.PRESIDENCIA &&
+      (existing.accessLevel !== AccessLevel.MEMBRO || existing.id === requester.sub)
+    ) {
+      throw new ForbiddenException(
+        'Apenas a Presidência pode alterar dados de membros da Diretoria ou da Presidência.',
+      );
     }
 
     if (
@@ -270,9 +289,7 @@ export class MembersService {
         ...(updateDto.skills !== undefined ? { skills: updateDto.skills } : {}),
       },
       include: {
-        checklists: {
-          select: { completed: true },
-        },
+        checklists: completedIndividualChecklists,
       },
     });
 
@@ -285,18 +302,25 @@ export class MembersService {
       });
     }
 
-    return this.toDetailedMember(updated);
+    return this.toDetailedMember(updated, await this.countIndividualItems());
   }
 
-  private computePlaybookProgress(checklists?: Array<{ completed: boolean }>): number {
-    if (!Array.isArray(checklists) || checklists.length === 0) {
+  private countIndividualItems(): Promise<number> {
+    return this.prisma.playbookItem.count({ where: { scope: PlaybookScope.INDIVIDUAL } });
+  }
+
+  private computePlaybookProgress(
+    checklists: Array<{ completed: boolean }> | undefined,
+    totalIndividualItems: number,
+  ): number {
+    if (!Array.isArray(checklists) || totalIndividualItems <= 0) {
       return 0;
     }
     const completedCount = checklists.filter((item) => item.completed).length;
-    return Math.round((completedCount / checklists.length) * 100);
+    return Math.min(100, Math.round((completedCount / totalIndividualItems) * 100));
   }
 
-  private toPublicMember(member: MemberWithChecklists): PublicMember {
+  private toPublicMember(member: MemberWithChecklists, totalIndividualItems: number): PublicMember {
     return {
       id: member.id,
       name: member.name,
@@ -309,16 +333,19 @@ export class MembersService {
       semester: member.semester,
       squadName: member.squadName,
       skills: member.skills,
-      playbookProgress: this.computePlaybookProgress(member.checklists),
+      playbookProgress: this.computePlaybookProgress(member.checklists, totalIndividualItems),
       isActive: member.isActive,
       createdAt: member.createdAt,
       updatedAt: member.updatedAt,
     };
   }
 
-  private toDetailedMember(member: MemberWithChecklists): DetailedMember {
+  private toDetailedMember(
+    member: MemberWithChecklists,
+    totalIndividualItems: number,
+  ): DetailedMember {
     return {
-      ...this.toPublicMember(member),
+      ...this.toPublicMember(member, totalIndividualItems),
       ufuEmail: member.ufuEmail ?? null,
       birthDate: member.birthDate ?? null,
       phone: member.phone ?? null,
